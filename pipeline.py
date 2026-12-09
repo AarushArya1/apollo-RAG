@@ -91,6 +91,75 @@ def main(query: str):
     return response.text
 
 
+def test_recall():
+
+    # NOTE: Since this only tests chunk retrieval (finding top_k most similar chunks to the queries) and doesn't call the LLM, bad recalls are indicative of retrieval errors, NOT generation errors.
+
+
+
+    # the test set consists of questions and gold (timestamps) that SHOULD be in the model's response.
+    test_set = [
+    # --- Launch & early mission ---
+    ("What did the commander say right at liftoff?", "000:00:02"),            # CDR: "The clock is running."
+    ("When did Swigert confirm he could hear Joe clearly?", "002:25:41"),     # CMP: "Read you loud and clear."
+
+    # --- The accident ---
+    ("What did the crew first say when the problem happened?", "055:55:20"),   # CDR: "...we've had a problem here."
+    ("What electrical problem did Lovell report?", "055:55:35"),               # MAIN B BUS UNDERVOLT
+    ("What did the gauge show for the second oxygen tank?", "056:08:57"),      # O2 quantity tank 2 reading zero
+    ("Did the crew see anything escaping from the spacecraft?", "056:09:07"),  # "venting something out into... space"
+    ("Which fuel cell was losing oxygen flow?", "056:57:07"),                  # fuel cell 3
+    ("When did Mission Control first bring up using the LM as a lifeboat?", "057:24:12"),
+    ("When did Lovell and Haise move into the lunar module?", "057:41:38"),    # CMP: "Fred and Jim are in the LM."
+    ("What was the first call made using the lunar module's call sign?", "059:59:06"),  # "Houston; Aquarius"
+
+    # --- Around the Moon ---
+    ("Which lunar craters did Swigert point out?", "081:42:27"),               # Ptolemaeus and Alphonsus
+    ("Did the crew complain about the temperature in the command module?", "082:00:18"),
+    ("When did Houston warn that carbon dioxide was rising?", "082:52:51"),
+    ("What did the crew hear about the S-IVB hitting the Moon?", "085:08:41"),
+
+    # --- Survival on the way home ---
+    ("Did Houston say they had enough CO2 filter canisters?", "106:36:56"),    # "plenty of lithium hydroxide"
+    ("How long would the water supply last?", "106:35:14"),                    # good through 152 hours
+    ("What was the carbon dioxide reading after the fix?", "106:50:13"),       # PCO2 1.6
+
+    # --- Coming home ---
+    ("What did Lovell see when they released the service module?", "138:04:57"),  # whole panel blown out
+    ("How did Mission Control say goodbye to the lunar module?", "141:30:05"),    # "Farewell, Aquarius..."
+    ("When did recovery forces report the parachutes?", "142:51:59"),             # "chutes look good"
+    ]
+
+    top_k = 10 # 5 most similar chunks are passed in to the model
+
+    total_correct = 0
+    for question_gold_pair in test_set:
+        question = question_gold_pair[0]
+        gold = question_gold_pair[1]
+        result = retrieve(question, top_k)
+        contains = False
+        # now, retrieve returns a list of strings with chunk number and chunk text in each string.
+        # if any of the chunks contain it, then that's good
+        for resulting_string in result:
+            if gold.lower() in resulting_string.lower():
+                contains = True
+                break
+        if not contains:
+            print(f"MISS: For the question {question}, we expected the resulting chunks to include {gold}")
+        else:
+            total_correct += 1
+
+    total_recall = total_correct / len(test_set)
+    print(f"The recall @k={top_k} chunks of the pipeline is {total_recall}")
+    return total_recall
+
+    
+
+
+
+
+    
+
     
 if __name__ == "__main__":
     print(main(input("Ask about Apollo 13: ")))
